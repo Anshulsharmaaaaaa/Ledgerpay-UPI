@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>moneyledger</title>
+<style>
+  :root { --bg:#f3f5fa; --card:#fff; --ink:#1c2230; --muted:#667085; --brand:#0f766e; --bad:#b42318; --ok:#067647; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:440px; margin:0 auto; padding:16px; padding-bottom:max(16px, env(safe-area-inset-bottom)); }
+  .card { background:var(--card); border-radius:14px; padding:16px; margin-bottom:12px; box-shadow:0 1px 2px rgba(0,0,0,.06); }
+  h1 { font-size:22px; margin:6px 0 14px; }
+  label { display:block; font-size:13px; color:var(--muted); margin:12px 0 4px; }
+  input, select { width:100%; padding:12px; font-size:16px; border:1px solid #d0d5dd; border-radius:10px; background:#fff; }
+  button { width:100%; padding:13px; font-size:16px; font-weight:600; border:0; border-radius:10px; background:var(--brand); color:#fff; margin-top:12px; cursor:pointer; }
+  button.alt { background:#e4e7ec; color:var(--ink); }
+  button:disabled { opacity:.5; }
+  .top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .top button { width:auto; margin:0; padding:8px 12px; background:#e4e7ec; color:var(--ink); font-size:14px; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .row2 button { margin-top:0; }
+  .big { font-size:34px; font-weight:700; margin:4px 0 0; }
+  .item { display:flex; justify-content:space-between; gap:12px; padding:12px 0; border-bottom:1px solid #eef0f4; }
+  .item small { color:var(--muted); display:block; }
+  .sub { color:var(--muted); font-size:14px; }
+  .msg { min-height:22px; font-size:14px; margin-top:10px; }
+  .err { color:var(--bad); } .ok { color:var(--ok); }
+  .hidden { display:none !important; }
+  #qr-box svg { width:220px; height:220px; display:block; margin:12px auto; }
+  video { width:100%; border-radius:10px; background:#000; margin-top:10px; }
+  #qr-text { word-break:break-all; margin-top:8px; }
+</style>
+</head>
+<body>
+<main>
+
+<section id="login" class="card hidden">
+  <h1>Log in</h1>
+  <label for="login-phone">Mobile number</label>
+  <input id="login-phone" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number">
+  <button id="send-code">Send code</button>
+  <div id="otp-step" class="hidden">
+    <label for="login-code">6-digit code</label>
+    <input id="login-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+    <button id="verify-code">Verify and log in</button>
+  </div>
+  <div id="login-msg" class="msg"></div>
+  <button id="go-register" class="alt">Create an account</button>
+</section>
+
+<section id="register" class="card hidden">
+  <div class="top"><h1>Create account</h1><button id="reg-back" class="back">Back</button></div>
+  <label for="reg-name">Full name</label>
+  <input id="reg-name" maxlength="80">
+  <label for="reg-phone">Mobile number</label>
+  <input id="reg-phone" inputmode="numeric" maxlength="10">
+  <label for="reg-handle">UPI handle (lowercase letters, digits, . or _)</label>
+  <input id="reg-handle" maxlength="30" autocapitalize="off">
+  <label for="reg-bank">Bank</label>
+  <select id="reg-bank"><option>demobank</option><option>alphabank</option><option>betabank</option></select>
+  <label for="reg-pin">UPI PIN (4 digits)</label>
+  <input id="reg-pin" type="password" inputmode="numeric" maxlength="4">
+  <button id="do-register">Create account</button>
+  <div id="reg-msg" class="msg"></div>
+</section>
+
+<section id="home" class="hidden">
+  <div class="card">
+    <div class="top"><div id="home-name" class="sub"></div><button id="logout">Log out</button></div>
+    <div class="sub" style="margin-top:10px">Balance</div>
+    <div id="balance" class="big">₹0.00</div>
+  </div>
+  <div class="card row2">
+    <button id="nav-pay">Pay</button>
+    <button id="nav-request" class="alt">Request</button>
+    <button id="nav-qr" class="alt">My QR</button>
+    <button id="nav-history" class="alt">History</button>
+  </div>
+  <div class="card">
+    <strong>Pending requests</strong>
+    <div id="pending" class="sub" style="margin-top:8px"></div>
+  </div>
+  <div class="card">
+    <strong>Add money (demo bank)</strong>
+    <label for="topup-amt">Amount (₹)</label>
+    <input id="topup-amt" inputmode="decimal">
+    <button id="do-topup" class="alt">Add money</button>
+  </div>
+  <div id="home-msg" class="msg"></div>
+</section>
+
+<section id="pay" class="card hidden">
+  <div class="top"><h1>Pay</h1><button class="back">Back</button></div>
+  <button id="scan" class="alt">Scan QR</button>
+  <video id="video" class="hidden" playsinline muted></video>
+  <label for="pay-vpa">UPI ID or pasted upi:// link</label>
+  <input id="pay-vpa" autocapitalize="off" autocomplete="off">
+  <button id="check-payee" class="alt">Check payee</button>
+  <div id="payee-info" class="sub" style="margin-top:8px"></div>
+  <label for="pay-amount">Amount (₹)</label>
+  <input id="pay-amount" inputmode="decimal">
+  <label for="pay-note">Note (optional)</label>
+  <input id="pay-note" maxlength="60">
+  <label for="pay-pin">UPI PIN</label>
+  <input id="pay-pin" type="password" inputmode="numeric" maxlength="4">
+  <button id="do-pay">Pay</button>
+  <div id="pay-msg" class="msg"></div>
+</section>
+
+<section id="request" class="card hidden">
+  <div class="top"><h1>Request money</h1><button class="back">Back</button></div>
+  <label for="req-vpa">UPI ID of the person who will pay you</label>
+  <input id="req-vpa" autocapitalize="off">
+  <label for="req-amount">Amount (₹)</label>
+  <input id="req-amount" inputmode="decimal">
+  <label for="req-note">Note (optional)</label>
+  <input id="req-note" maxlength="60">
+  <button id="do-request">Send request</button>
+  <div id="req-msg" class="msg"></div>
+</section>
+
+<section id="qr" class="card hidden">
+  <div class="top"><h1>My QR</h1><button class="back">Back</button></div>
+  <label for="qr-amount">Fixed amount (optional, ₹)</label>
+  <input id="qr-amount" inputmode="decimal">
+  <button id="make-qr" class="alt">Update QR</button>
+  <div id="qr-box"></div>
+  <div id="qr-text" class="sub"></div>
+</section>
+
+<section id="history" class="card hidden">
+  <div class="top"><h1>History</h1><button class="back">Back</button></div>
+  <div id="history-list"></div>
+  <div id="history-msg" class="msg"></div>
+</section>
+
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const SCREENS = ["login", "register", "home", "pay", "request", "qr", "history"];
+const rupees = (p) => "₹" + (p / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const toPaise = (text) => Math.round(parseFloat(text) * 100);
+let token = sessionStorage.getItem("ml_token");
+let me = null, payKey = null, scanStream = null, scanTimer = null;
+
+function show(name) {
+  if (name !== "pay") stopScan();
+  for (const s of SCREENS) $(s).classList.toggle("hidden", s !== name);
+  window.scrollTo(0, 0);
+}
+function say(id, text, ok = false) {
+  const el = $(id);
+  el.textContent = text;
+  el.className = "msg " + (ok ? "ok" : "err");
+}
+function forget() {
+  token = null; me = null;
+  sessionStorage.removeItem("ml_token");
+  show("login");
+}
+async function api(path, { method = "GET", body } = {}) {
+  const headers = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+  const res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 401 && token) forget();
+    throw new Error(data.error || (typeof data.detail === "string" ? data.detail : "Please check what you entered."));
+  }
+  return data;
+}
+
+// Login
+$("send-code").onclick = async () => {
+  try {
+    await api("/auth/otp/request", { method: "POST", body: { phone: $("login-phone").value.trim() } });
+    $("otp-step").classList.remove("hidden");
+    say("login-msg", "If this number is registered, a code has been sent.", true);
+  } catch (e) { say("login-msg", e.message); }
+};
+$("verify-code").onclick = async () => {
+  try {
+    const r = await api("/auth/otp/verify", { method: "POST", body: {
+      phone: $("login-phone").value.trim(), code: $("login-code").value.trim() } });
+    token = r.token;
+    sessionStorage.setItem("ml_token", token);
+    await loadHome();
+  } catch (e) { say("login-msg", e.message); }
+};
+$("go-register").onclick = () => show("register");
+$("logout").onclick = async () => {
+  try { await api("/auth/logout", { method: "POST" }); } catch (_) {}
+  forget();
+};
+
+// Register
+$("do-register").onclick = async () => {
+  try {
+    await api("/users", { method: "POST", body: {
+      name: $("reg-name").value.trim(), phone: $("reg-phone").value.trim(),
+      handle: $("reg-handle").value.trim(), bank: $("reg-bank").value, pin: $("reg-pin").value.trim() } });
+    say("reg-msg", "Account created. Log in with your mobile number.", true);
+  } catch (e) { say("reg-msg", e.message); }
+};
+
+// Home
+async function loadHome() {
+  me = await api("/me");
+  $("home-name").textContent = `${me.name} · ${me.vpa}`;
+  $("balance").textContent = rupees(me.balance_paise);
+  renderPending(await api("/collect/pending"));
+  show("home");
+}
+function actionButton(label, onClick, cls = "") {
+  const b = document.createElement("button");
+  b.textContent = label;
+  if (cls) b.className = cls;
+  b.onclick = onClick;
+  return b;
+}
+function renderPending(list) {
+  const box = $("pending");
+  box.replaceChildren();
+  if (!list.length) { box.textContent = "Nothing pending."; return; }
+  for (const t of list) {
+    const wrap = document.createElement("div");
+    wrap.className = "item";
+    wrap.style.flexDirection = "column";
+    const title = document.createElement("div");
+    title.textContent = `${t.payee_vpa} requests ${rupees(t.amount_paise)}${t.note ? " · " + t.note : ""}`;
+    const pin = document.createElement("input");
+    pin.type = "password"; pin.inputMode = "numeric"; pin.maxLength = 4; pin.placeholder = "UPI PIN";
+    const grid = document.createElement("div");
+    grid.className = "row2";
+    grid.append(
+      actionButton("Pay", () => respondCollect(t.id, true, pin.value)),
+      actionButton("Decline", () => respondCollect(t.id, false, pin.value), "alt"));
+    wrap.append(title, pin, grid);
+    box.append(wrap);
+  }
+}
+async function respondCollect(id, approve, pin) {
+  try {
+    const t = await api(`/collect/${id}/respond`, { method: "POST", body: { pin, approve } });
+    await loadHome();
+    say("home-msg", t.status === "SUCCESS" ? `Paid ${rupees(t.amount_paise)}.`
+                                           : `Not paid: ${t.reason || t.status.toLowerCase()}.`, t.status === "SUCCESS");
+  } catch (e) { say("home-msg", e.message); }
+}
+$("do-topup").onclick = async () => {
+  try {
+    const amount = toPaise($("topup-amt").value);
+    await api("/topup", { method: "POST", body: { amount_paise: amount } });
+    $("topup-amt").value = "";
+    await loadHome();
+    say("home-msg", `Added ${rupees(amount)}.`, true);
+  } catch (e) { say("home-msg", e.message); }
+};
+$("nav-pay").onclick = () => { resetPay(); show("pay"); };
+$("nav-request").onclick = () => show("request");
+$("nav-qr").onclick = () => { show("qr"); makeQr(); };
+$("nav-history").onclick = () => { show("history"); loadHistory(); };
+
+// Navigation back buttons
+document.querySelectorAll("button.back").forEach((b) => b.addEventListener("click", () => loadHome().catch(forget)));
+$("reg-back").onclick = () => show("login");
+
+// Pay
+function resetPay() {
+  for (const id of ["pay-vpa", "pay-amount", "pay-note", "pay-pin"]) $(id).value = "";
+  $("payee-info").textContent = "";
+  say("pay-msg", "");
+  payKey = null;
+}
+["pay-vpa", "pay-amount", "pay-note"].forEach((id) => $(id).addEventListener("input", () => { payKey = null; }));
+
+$("check-payee").onclick = async () => {
+  try {
+    const p = await api(`/accounts/${encodeURIComponent($("pay-vpa").value.trim())}`);
+    $("payee-info").textContent = `Paying ${p.name} · ${p.bank}`;
+    say("pay-msg", "");
+  } catch (e) {
+    $("payee-info").textContent = "";
+    say("pay-msg", e.message);
+  }
+};
+
+$("do-pay").onclick = async () => {
+  const btn = $("do-pay");
+  btn.disabled = true;
+  payKey = payKey || crypto.randomUUID();  // one key per attempt: a double tap cannot pay twice
+  try {
+    const t = await api("/pay", { method: "POST", body: {
+      pin: $("pay-pin").value.trim(), payee_vpa: $("pay-vpa").value.trim(),
+      amount_paise: toPaise($("pay-amount").value), note: $("pay-note").value.trim(), idempotency_key: payKey } });
+    payKey = null;
+    if (t.status === "SUCCESS") {
+      $("pay-pin").value = "";
+      await loadHome();
+      say("home-msg", `Paid ${rupees(t.amount_paise)} to ${t.payee_vpa}.`, true);
+    } else {
+      say("pay-msg", `Not paid: ${t.reason || t.status.toLowerCase()}.`);
+    }
+  } catch (e) {
+    // Keep the key only when the request never reached the server, so a retry cannot double-pay.
+    if (!(e instanceof TypeError)) payKey = null;
+    say("pay-msg", e.message);
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+$("scan").onclick = async () => {
+  if (scanStream) return stopScan();
+  if (!("BarcodeDetector" in window)) {
+    return say("pay-msg", "This browser cannot scan QR codes. Paste the UPI link or ID instead.");
+  }
+  try {
+    scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    const video = $("video");
+    video.srcObject = scanStream;
+    video.classList.remove("hidden");
+    await video.play();
+    const detector = new BarcodeDetector({ formats: ["qr_code"] });
+    const loop = async () => {
+      if (!scanStream) return;
+      try {
+        const codes = await detector.detect(video);
+        if (codes.length) { stopScan(); applyLink(codes[0].rawValue); return; }
+      } catch (_) {}
+      scanTimer = setTimeout(loop, 300);
+    };
+    loop();
+  } catch (e) {
+    stopScan();
+    say("pay-msg", "Camera not available: " + e.message);
+  }
+};
+function stopScan() {
+  if (scanStream) scanStream.getTracks().forEach((t) => t.stop());
+  scanStream = null;
+  clearTimeout(scanTimer);
+  $("video").srcObject = null;
+  $("video").classList.add("hidden");
+}
+function applyLink(text) {
+  let vpa = text.trim();
+  try {
+    const u = new URL(vpa);
+    if (u.protocol === "upi:") {
+      vpa = u.searchParams.get("pa") || "";
+      if (u.searchParams.get("am")) $("pay-amount").value = u.searchParams.get("am");
+      if (u.searchParams.get("tn")) $("pay-note").value = u.searchParams.get("tn");
+    }
+  } catch (_) { /* plain UPI ID, not a link */ }
+  $("pay-vpa").value = vpa;
+  payKey = null;
+  say("pay-msg", "Scanned. Check the payee, then enter your PIN.", true);
+}
+
+// Request money
+$("do-request").onclick = async () => {
+  try {
+    const t = await api("/collect", { method: "POST", body: {
+      payer_vpa: $("req-vpa").value.trim(), amount_paise: toPaise($("req-amount").value),
+      note: $("req-note").value.trim() } });
+    say("req-msg", `Requested ${rupees(t.amount_paise)} from ${t.payer_vpa}.`, true);
+  } catch (e) { say("req-msg", e.message); }
+};
+
+// My QR
+async function makeQr() {
+  const amount = $("qr-amount").value.trim();
+  try {
+    const r = await api(`/qr${amount ? `?amount_paise=${toPaise(amount)}` : ""}`);
+    $("qr-box").innerHTML = r.svg;  // server-generated SVG
+    $("qr-text").textContent = r.uri;
+  } catch (e) { $("qr-text").textContent = e.message; }
+}
+$("make-qr").onclick = makeQr;
+
+// History
+function describe(t) {
+  if (t.kind === "TOPUP") return "Added money";
+  if (t.kind === "COLLECT") return t.payee_vpa === me.vpa ? `Requested from ${t.payer_vpa}` : `Request from ${t.payee_vpa}`;
+  return t.payer_vpa === me.vpa ? `Paid ${t.payee_vpa}` : `Received from ${t.payer_vpa}`;
+}
+async function loadHistory() {
+  try {
+    const list = await api("/history");
+    const box = $("history-list");
+    box.replaceChildren();
+    if (!list.length) box.textContent = "No transactions yet.";
+    for (const t of list) {
+      const row = document.createElement("div");
+      row.className = "item";
+      const left = document.createElement("div");
+      const title = document.createElement("div");
+      title.textContent = describe(t);
+      const sub = document.createElement("small");
+      sub.textContent = `${t.status}${t.reason ? " · " + t.reason : ""} · ${new Date(t.created_at + "Z").toLocaleString("en-IN")}`;
+      left.append(title, sub);
+      const amount = document.createElement("div");
+      amount.textContent = rupees(t.amount_paise);
+      row.append(left, amount);
+      box.append(row);
+    }
+  } catch (e) { say("history-msg", e.message); }
+}
+
+// Start
+if (token) loadHome().catch(forget); else show("login");
+</script>
+</body>
+</html>
